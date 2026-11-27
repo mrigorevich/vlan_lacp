@@ -1,0 +1,81 @@
+---
+- name: Install packages
+  hosts: all
+  become: yes
+  tasks:
+    - name: install packages
+      apt:
+        name:
+          - traceroute
+          - tcpdump
+          - net-tools
+          - mc
+        state: present
+        update_cache: true
+  
+- name: vlan setup
+  hosts: vlan
+  become: yes
+  tasks:
+  - name: create netplan config
+    template:
+      src: 50-cloud-init.yaml.j2
+      dest: /etc/netplan/50-cloud-init.yaml
+      owner: root
+      group: root
+      mode: 0644
+    notify: apply netplan
+      
+  handlers:
+    - name: apply netplan
+      command: netplan apply
+
+- name: bond setup
+  hosts: bond
+  become: yes
+  tasks:
+  - name: create netplan config
+    template:
+      src: bond0.yaml.j2
+      dest: /etc/netplan/40-cloud-init.yaml
+      owner: root
+      group: root
+      mode: 0644
+    notify: apply netplan
+    
+  - name: ip forwarding
+    sysctl:
+      name: net.ipv4.ip_forward
+      value: '1'
+      state: present
+      sysctl_set: yes
+      reload: yes
+      
+  handlers:
+    - name: apply netplan
+      command: netplan apply
+      
+- name: office1Router setup
+  hosts: router
+  become: yes
+  tasks:
+  - name: create netplan config
+    template:
+      src: 50-cloud-init.yaml
+      dest: /etc/netplan/50-cloud-init.yaml
+      owner: root
+      group: root
+      mode: 0644
+    notify: apply netplan
+      
+  - name: ip forwarding
+    sysctl:
+      name: net.ipv4.ip_forward
+      value: '1'
+      state: present
+      sysctl_set: yes
+      reload: yes
+    
+  handlers:
+    - name: apply netplan
+      command: netplan apply
